@@ -1,16 +1,25 @@
 import io
 import edge_tts
-from fastapi import FastAPI, UploadFile, File, Response
+from fastapi import FastAPI, UploadFile, File, Form, Response
 from fastapi.staticfiles import StaticFiles
 from faster_whisper import WhisperModel, decode_audio
 from pydantic import BaseModel
+from partner import get_reply
 
 app = FastAPI(title="Praatmaatje")
 
 # Load Whisper once, when the server starts
-WHISPER_HINT = ("Een telefoongesprek met de doktersassistente van de huisarts. "
-                "Afspraak maken, koorts, hoesten, klachten, twee dagen, vandaag, morgen.")
 whisper = WhisperModel("base", device="cpu", compute_type="int8")
+
+# Words Whisper should expect in each situation
+WHISPER_HINTS = {
+    "huisarts": "Een telefoongesprek met de doktersassistente van de huisarts. "
+                "Afspraak maken, koorts, hoesten, klachten, twee dagen, vandaag, morgen.",
+    "gemeente": "Een gesprek bij de balie van de gemeente. "
+                "Verhuisd, nieuw adres, inschrijven, paspoort, huurcontract, afspraak.",
+    "sollicitatie": "Een sollicitatiegesprek. "
+                    "Ervaring, werken, team, sterke punten, beschikbaar, volgende maand.",
+}
 
 # Dutch voices the page may ask for
 VOICES = {"nl-NL-FennaNeural", "nl-NL-ColetteNeural"}
@@ -19,20 +28,34 @@ class SpeakRequest(BaseModel):
     text: str
     voice: str = "nl-NL-FennaNeural"
 
+class ReplyRequest(BaseModel):
+    scenario: str = "huisarts"
+    level: str = "A2"
+    history: list[dict]
+
 @app.get("/api/health")
 def health():
     """A simple check that the server is running."""
     return {"status": "ok"}
 
 @app.post("/api/transcribe")
-def transcribe(audio: UploadFile = File(...)):
+def transcribe(audio: UploadFile = File(...), scenario: str = Form("huisarts")):
     """Receive a recording from the browser and return what Whisper heard."""
     data = audio.file.read()                                  # the recording, in memory only
     samples = decode_audio(io.BytesIO(data), sampling_rate=16000)
+    hint = WHISPER_HINTS.get(scenario, WHISPER_HINTS["huisarts"])
     segments, info = whisper.transcribe(samples, language="nl", beam_size=5,
-                                        vad_filter=True, initial_prompt=WHISPER_HINT)
+                                        vad_filter=True, initial_prompt=hint)
     text = " ".join(segment.text for segment in segments).strip()
     return {"text": text}
+
+@app.post("/api/reply")
+async def reply(request: ReplyRequest):
+    """Get the AI partner's next line and the grammar feedback on the learner's last line."""
+    history = [{"role": m["role"], "content": str(m["content"])[:1000]}
+               for m in request.history[-20:] if m.get("role") in ("user", "assistant")]
+    text, corrections = await get_reply(history, request.scenario, request.level)
+    return {"reply": text, "corrections": corrections}
 
 @app.post("/api/speak")
 async def speak(request: SpeakRequest):

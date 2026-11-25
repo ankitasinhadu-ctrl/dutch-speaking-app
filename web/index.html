@@ -110,7 +110,7 @@ h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;ma
 </style>
 
 <div class="app">
-  <p class="note">Work in progress: your voice is now recorded and transcribed by Whisper. The assistant's replies, feedback and report are still example data. The assistant now speaks with Fenna's voice from your server.</p>
+  <p class="note">Work in progress: your voice is now recorded and transcribed by Whisper. The assistant now replies with the real AI partner and gives real grammar feedback. The pronunciation part of the report is still example data.</p>
   <header>
     <div class="brand">Praat<span>maatje</span></div>
   </header>
@@ -230,7 +230,7 @@ const SCENARIOS = {
 const $=id=>document.getElementById(id);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let level="A2", scenarioKey="huisarts", turn=-1, soundOn=true, mouthTimer=null, tips=[];
+let level="A2", scenarioKey="huisarts", turn=-1, history=[], soundOn=true, mouthTimer=null, tips=[];
 
 /* Start screen */
 const list=$("scenarioList");
@@ -262,7 +262,7 @@ $("backBtn").addEventListener("click",()=>{
   $("callScreen").hidden=true; $("startScreen").hidden=false;
 });
 function resetCall(){
-  turn=-1; tips=[]; $("chat").innerHTML=""; $("report").hidden=true;
+  turn=-1; tips=[]; history=[]; $("chat").innerHTML=""; $("report").hidden=true;
   $("mic").disabled=false; $("micLabel").textContent="Begin";
 }
 
@@ -316,18 +316,22 @@ async function speak(text){
   cancelAnimationFrame(frame); source.disconnect(); URL.revokeObjectURL(url);
   currentAudio=null; stopTalking();
 }
-function addMe(text, fb){
+function addMe(text, fbs){
+  fbs=fbs||[];
   const row=document.createElement("div"); row.className="row me";
   const line=document.createElement("div"); line.className="line";
   const btn=document.createElement("button");
-  btn.className="fb "+(fb?"tip":"good"); btn.textContent=fb?"!":"✓";
-  btn.setAttribute("aria-label", fb?"Toon feedback":"Geen fouten"); btn.setAttribute("aria-expanded","false");
+  btn.className="fb "+(fbs.length?"tip":"good"); btn.textContent=fbs.length?"!":"✓";
+  btn.setAttribute("aria-label", fbs.length?"Toon feedback":"Geen fouten"); btn.setAttribute("aria-expanded","false");
   const m=document.createElement("div"); m.className="msg"; m.textContent=text;
   line.append(btn,m); row.appendChild(line);
   const panel=document.createElement("div"); panel.className="fbpanel"; panel.hidden=true;
-  if(fb){ panel.innerHTML='<span class="said"></span> → <span class="right"></span><span class="why"></span>';
-    panel.querySelector(".said").textContent=fb.said; panel.querySelector(".right").textContent=fb.right; panel.querySelector(".why").textContent=fb.why; }
-  else panel.textContent="Goed gezegd! Geen grammaticafouten.";
+  if(fbs.length){
+    fbs.forEach(fb=>{ const d=document.createElement("div");
+      d.innerHTML='<span class="said"></span> → <span class="right"></span><span class="why"></span>';
+      d.querySelector(".said").textContent=fb.said; d.querySelector(".right").textContent=fb.right; d.querySelector(".why").textContent=fb.why;
+      panel.appendChild(d); });
+  } else panel.textContent="Goed gezegd! Geen grammaticafouten.";
   row.appendChild(panel);
   btn.addEventListener("click",()=>{ panel.hidden=!panel.hidden; btn.setAttribute("aria-expanded",!panel.hidden); });
   $("chat").appendChild(row); row.scrollIntoView({block:"nearest"});
@@ -353,9 +357,16 @@ function stopRecording(){
     recorder.stop();
   });
 }
+/* Ask the AI partner on our server for a reply and grammar feedback */
+async function askPartner(){
+  const res=await fetch("/api/reply",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({scenario:scenarioKey, level, history})});
+  if(!res.ok) throw new Error("Server error "+res.status);
+  return res.json();   // {reply: "...", corrections: [...]}
+}
 /* Send the recording to our FastAPI server; Whisper returns the text */
 async function transcribe(blob){
-  const form=new FormData(); form.append("audio", blob, "turn.webm");
+  const form=new FormData(); form.append("audio", blob, "turn.webm"); form.append("scenario", scenarioKey);
   const res=await fetch("/api/transcribe",{method:"POST",body:form});
   if(!res.ok) throw new Error("Server error "+res.status);
   return (await res.json()).text;
@@ -364,8 +375,6 @@ async function transcribe(blob){
 mic.addEventListener("click", async ()=>{
   ensureAudio();                                  // browsers only allow sound after a click
   const s=SCENARIOS[scenarioKey];
-  if(turn>=s.turns.length) return;
-
   if(turn===-1){                                  // the assistant opens the conversation
     mic.disabled=true; await speak(s.opening); turn=0;
     mic.disabled=false; $("micLabel").textContent="Spreek"; return;
@@ -384,12 +393,19 @@ mic.addEventListener("click", async ()=>{
     addAi("Ik heb niets gehoord. Probeer het nog eens.");
     mic.disabled=false; $("micLabel").textContent="Spreek"; return;
   }
-  addMe(text, null);                              // grammar feedback comes in a later step
   const th=document.createElement("p"); th.className="typing"; th.textContent="…"; $("chat").appendChild(th);
-  await wait(600); th.remove();
-  await speak(s.turns[turn].ai); turn++;          // still the example reply for now
-  mic.disabled=turn>=s.turns.length;
-  $("micLabel").textContent = turn>=s.turns.length ? "Gesprek klaar" : "Spreek";
+  history.push({role:"user", content:text});
+  let answer;
+  try{ answer=await askPartner(); }
+  catch(e){ console.error(e); th.remove(); history.pop();
+    addAi("Sorry, er ging iets mis met de verbinding. Probeer het nog eens.");
+    mic.disabled=false; $("micLabel").textContent="Spreek"; return; }
+  th.remove();
+  const fbs=answer.corrections.map(c=>({said:c.original, right:c.correct, why:c.explanation}));
+  addMe(text, fbs); tips.push(...fbs);
+  history.push({role:"assistant", content:answer.reply});
+  await speak(answer.reply); turn++;
+  mic.disabled=false; $("micLabel").textContent="Spreek";
 });
 $("sound").addEventListener("click",e=>{
   soundOn=!soundOn; e.currentTarget.setAttribute("aria-pressed",soundOn);
@@ -411,7 +427,7 @@ $("stop").addEventListener("click", async ()=>{
       <div><b>${spoken?"84%":"–"}</b><small>klanken correct</small></div>
     </div>
     <div><h3>Grammatica</h3><div class="list" id="gList"></div></div>
-    <div><h3>Klanken om te oefenen</h3><div class="list" id="sList"></div></div>`;
+    <div><h3>Klanken om te oefenen (voorbeeld)</h3><div class="list" id="sList"></div></div>`;
   const g=$("gList");
   if(!tips.length) g.innerHTML='<p class="typing">Geen grammaticafouten gevonden in dit gesprek.</p>';
   tips.forEach(t=>{ const d=document.createElement("div"); d.className="item";
