@@ -47,7 +47,10 @@ body.in-call #startScreen, body.in-call #stageHint, body.in-call #emptyChat{disp
   .stage .avatar-svg{max-height:62vh}
   .convo{min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px}
   .convo .scroll{flex:1;overflow:auto;min-height:0;padding-right:4px}
-  .convo .bar{position:static;background:none;padding:6px 0 0}
+  .convo .scroll > *{flex-shrink:0}  /* keep chat and report full height, so they never overlap */
+  .convo .bar{position:static;background:none;padding:6px 0 0;gap:8px;flex-wrap:nowrap}
+  .convo .mic{padding:12px 18px;font-size:15px}
+  .convo .ghost{padding:11px 14px;font-size:14px}
   .convo .report{border:none;padding:0}
   .back{display:none}
   body:not(.in-call) .convo .bar button{opacity:.45;pointer-events:none}
@@ -397,5 +400,6 @@ $("stop").addEventListener("click", async ()=>{
   else s.sounds.forEach(x=>{ const d=document.createElement("div"); d.className="sound";
     d.innerHTML='<span class="ipa"></span><div><b></b><div class="words"></div></div>';
     d.querySelector(".ipa").textContent=x.ipa; d.querySelector("b").textContent=x.tip; d.querySelector(".words").textContent=x.words; sl.appendChild(d); });
+  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});  // show the finished report
 });
 </script>
