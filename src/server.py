@@ -39,11 +39,13 @@ def health():
     return {"status": "ok"}
 
 @app.post("/api/transcribe")
-def transcribe(audio: UploadFile = File(...), scenario: str = Form("huisarts")):
+def transcribe(audio: UploadFile = File(...), scenario: str = Form("huisarts"),
+               context: str = Form("")):
     """Receive a recording from the browser and return what Whisper heard."""
     data = audio.file.read()                                  # the recording, in memory only
     samples = decode_audio(io.BytesIO(data), sampling_rate=16000)
-    hint = WHISPER_HINTS.get(scenario, WHISPER_HINTS["huisarts"])
+    # The situation words plus what the assistant just said give Whisper context
+    hint = WHISPER_HINTS.get(scenario, WHISPER_HINTS["huisarts"]) + " " + context[:300]
     segments, info = whisper.transcribe(samples, language="nl", beam_size=5,
                                         vad_filter=True, initial_prompt=hint)
     text = " ".join(segment.text for segment in segments).strip()

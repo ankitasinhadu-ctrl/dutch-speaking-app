@@ -382,7 +382,7 @@ let recorder=null, chunks=[];
 
 /* Record the learner's voice in the browser (audio stays in memory) */
 async function startRecording(){
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});  // raw sound works best for Whisper
   recorder=new MediaRecorder(stream); chunks=[];
   recorder.ondataavailable=e=>chunks.push(e.data);
   recorder.start();
@@ -407,6 +407,9 @@ async function askPartner(){
 /* Send the recording to our FastAPI server; Whisper returns the text */
 async function transcribe(blob){
   const form=new FormData(); form.append("audio", blob, "turn.webm"); form.append("scenario", scenarioKey);
+  // what the assistant just said helps Whisper guess short answers like "zeker"
+  const lastAi=[...history].reverse().find(m=>m.role==="assistant");
+  form.append("context", lastAi ? lastAi.content : SCENARIOS[scenarioKey].opening);
   const res=await fetch("/api/transcribe",{method:"POST",body:form});
   if(!res.ok) throw new Error("Server error "+res.status);
   return (await res.json()).text;
