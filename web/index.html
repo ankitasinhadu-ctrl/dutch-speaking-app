@@ -140,7 +140,7 @@ h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;ma
 </style>
 
 <div class="page">
-  <p class="note">Work in progress: your voice is now recorded and transcribed by Whisper. The assistant now replies with the real AI partner and gives real grammar feedback. The pronunciation part of the report is still example data.</p>
+  <p class="note">Work in progress: your voice is now recorded and transcribed by Whisper. The assistant now replies with the real AI partner and gives real grammar feedback. Pronunciation feedback comes from wav2vec2 at the end of the session.</p>
   <header>
     <div class="brand">Praat<span>maatje</span></div>
   </header>
@@ -271,7 +271,7 @@ const SCENARIOS = {
 const $=id=>document.getElementById(id);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let level="A2", scenarioKey="huisarts", turn=-1, history=[], soundOn=true, mouthTimer=null, tips=[];
+let level="A2", scenarioKey="huisarts", turn=-1, history=[], recordings=[], soundOn=true, mouthTimer=null, tips=[];
 
 /* Start screen */
 const list=$("scenarioList");
@@ -305,7 +305,7 @@ $("backBtn").addEventListener("click",()=>{
   document.body.classList.remove("in-call");
 });
 function resetCall(){
-  turn=-1; tips=[]; history=[]; $("chat").innerHTML=""; $("report").hidden=true;
+  turn=-1; tips=[]; history=[]; recordings=[]; $("chat").innerHTML=""; $("report").hidden=true;
   $("mic").disabled=false; $("micLabel").textContent="Begin";
 }
 
@@ -448,6 +448,7 @@ mic.addEventListener("click", async ()=>{
     mic.disabled=false; $("micLabel").textContent="Spreek"; return; }
   th.remove();
   const fbs=answer.corrections.map(c=>({said:c.original, right:c.correct, why:c.explanation}));
+  recordings.push({blob, text});                  // kept in memory for the pronunciation report
   addMe(text, fbs); tips.push(...fbs);
   history.push({role:"assistant", content:answer.reply});
   await speak(answer.reply); turn++;
@@ -461,29 +462,45 @@ $("sound").addEventListener("click",e=>{
 
 $("stop").addEventListener("click", async ()=>{
   stopVoice(); stopTalking();
-  const s=SCENARIOS[scenarioKey], r=$("report");
-  r.hidden=false; r.innerHTML='<h2>Sessierapport</h2><p class="typing">Uitspraak analyseren… (wav2vec2)</p>';
-  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
-  await wait(1500);
-  const spoken=Math.max(turn,0);
+  const r=$("report"), spoken=Math.max(turn,0);
+  r.hidden=false;
   r.innerHTML=`<h2>Sessierapport</h2>
     <div class="score">
       <div><b>${spoken}</b><small>beurten gesproken</small></div>
       <div><b>${tips.length}</b><small>grammatica-tips</small></div>
-      <div><b>${spoken?"84%":"–"}</b><small>klanken correct</small></div>
+      <div><b id="soundScore">…</b><small>klanken correct</small></div>
     </div>
     <div><h3>Grammatica</h3><div class="list" id="gList"></div></div>
-    <div><h3>Klanken om te oefenen (voorbeeld)</h3><div class="list" id="sList"></div></div>`;
+    <div><h3>Klanken om te oefenen</h3><div class="list" id="sList"></div></div>`;
   const g=$("gList");
   if(!tips.length) g.innerHTML='<p class="typing">Geen grammaticafouten gevonden in dit gesprek.</p>';
   tips.forEach(t=>{ const d=document.createElement("div"); d.className="item";
     d.innerHTML='<span class="said"></span><span class="right"></span><span class="why"></span>';
     d.querySelector(".said").textContent=t.said; d.querySelector(".right").textContent=t.right; d.querySelector(".why").textContent=t.why; g.appendChild(d); });
+  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
+
+  // Pronunciation: send all recordings once; wav2vec2 compares the sounds on the server
   const sl=$("sList");
-  if(!spoken) sl.innerHTML='<p class="typing">Spreek eerst een paar zinnen.</p>';
-  else s.sounds.forEach(x=>{ const d=document.createElement("div"); d.className="sound";
+  if(!recordings.length){ sl.innerHTML='<p class="typing">Spreek eerst een paar zinnen.</p>'; $("soundScore").textContent="–"; return; }
+  sl.innerHTML='<p class="typing">Uitspraak analyseren… dit duurt ongeveer een minuut.</p>';
+  const form=new FormData();
+  recordings.forEach((rec,i)=>form.append("audio", rec.blob, "turn"+i+".webm"));
+  form.append("texts", JSON.stringify(recordings.map(rec=>rec.text)));
+  let result;
+  try{
+    const res=await fetch("/api/pronunciation",{method:"POST",body:form});
+    if(!res.ok) throw new Error("Server error "+res.status);
+    result=await res.json();
+  }catch(e){ console.error(e); sl.innerHTML='<p class="typing">De uitspraak kon niet worden geanalyseerd. Probeer het later nog eens.</p>'; $("soundScore").textContent="–"; return; }
+  recordings=[];                                  // privacy: the recordings are no longer needed
+  $("soundScore").textContent = result.score==null ? "–" : Math.round(result.score*100)+"%";
+  sl.innerHTML="";
+  if(!result.patterns.length) sl.innerHTML='<p class="typing">Geen terugkerende uitspraakfouten gevonden. Goed gedaan!</p>';
+  result.patterns.forEach(p=>{ const d=document.createElement("div"); d.className="sound";
     d.innerHTML='<span class="ipa"></span><div><b></b><div class="words"></div></div>';
-    d.querySelector(".ipa").textContent=x.ipa; d.querySelector("b").textContent=x.tip; d.querySelector(".words").textContent=x.words; sl.appendChild(d); });
-  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});  // show the finished report
+    d.querySelector(".ipa").textContent=p.ipa;
+    d.querySelector("b").textContent=`"${p.spelling}" sounded like ${p.heard.join(" or ")}`;
+    d.querySelector(".words").textContent=`${p.words.length} times: ${p.words.join(", ")}`;
+    sl.appendChild(d); });
 });
 </script>

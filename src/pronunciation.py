@@ -23,19 +23,33 @@ FOCUS = {"œy": "ui", "u": "oe", "øː": "eu", "ɛɪ": "ij", "y": "uu", "aː": "
 HEARD_AS = {"aʊ": 'English "ow"', "ɔ": 'a short "o"', "oː": 'a long "o"',
             "a": 'a short "a"', "ʊ": 'a short "oe"', "aɪ": 'English "i" (as in "my")'}
 
+def find_names(sentence):
+    """Positions of words that look like names: capitalised, but not at the start of a sentence."""
+    names = set()
+    for i, m in enumerate(re.finditer(r"[^\W_]+", sentence)):
+        before = sentence[:m.start()].rstrip()
+        sentence_start = (before == "" or before[-1] in ".!?")
+        if m.group()[0].isupper() and not sentence_start:
+            names.add(i)
+    return names
+
 def compare(sentence, heard):
     """Compare expected and heard sounds for one sentence.
     Returns the list of real mistakes and the phoneme error rate (PER)."""
     word_phonemes = [w.split() for w in text_to_phonemes(sentence).split("|")]
     words = re.findall(r"[^\W_]+", sentence.lower())
+    names = find_names(sentence)
     if len(words) != len(word_phonemes):          # safety net
         words = ["".join(p) for p in word_phonemes]
+        names = set()
 
     expected, owner = [], []                       # owner = which word each sound belongs to
     for i, phones in enumerate(word_phonemes):
         expected += phones
         owner += [i] * len(phones)
     heard_list = heard.split()
+    if not expected or not heard_list:             # nothing to compare
+        return [], 0.0
 
     # Line up the two sound lists (Levenshtein alignment, via jiwer)
     result = jiwer.process_words(" ".join(expected), " ".join(heard_list))
@@ -45,6 +59,8 @@ def compare(sentence, heard):
         if chunk.type in ("equal", "insert"):
             continue
         for k in range(chunk.ref_start_idx, chunk.ref_end_idx):
+            if owner[k] in names:                  # never judge names
+                continue
             exp = expected[k]
             if chunk.type == "substitute":
                 got = heard_list[chunk.hyp_start_idx + (k - chunk.ref_start_idx)]
@@ -59,17 +75,29 @@ def compare(sentence, heard):
     per = len(mistakes) / len(expected)
     return mistakes, per
 
-def summarise(all_mistakes, min_count=2, top=3):
-    """Turn mistakes into a few plain-language tips about the difficult sounds."""
+VOWEL_LETTERS = set("aeiouyɑɛəɪɔʊʏøœæɐɜɒʌ")
+
+def sound_patterns(all_mistakes, min_count=2, top=3):
+    """Group mistakes on the difficult sounds into patterns, most frequent first."""
     by_sound = defaultdict(list)
     for m in all_mistakes:
-        if m["expected"] in FOCUS and m["heard"]:
+        # all focus sounds are vowels; a consonant "heard" instead means the alignment slipped
+        if m["expected"] in FOCUS and m["heard"] and set(m["heard"]) & VOWEL_LETTERS:
             by_sound[m["expected"]].append(m)
-    tips = []
+    patterns = []
     for exp, ms in sorted(by_sound.items(), key=lambda item: -len(item[1])):
         if len(ms) < min_count:
             continue
-        heard = sorted({HEARD_AS.get(m["heard"], '"' + m["heard"] + '"') for m in ms})
-        words = ", ".join(m["word"] for m in ms)
-        tips.append(f'"{FOCUS[exp]}" sounded like {" or ".join(heard)} ({len(ms)} times: {words})')
-    return tips[:top]
+        patterns.append({
+            "ipa": exp,
+            "spelling": FOCUS[exp],
+            "heard": sorted({HEARD_AS.get(m["heard"], '"' + m["heard"] + '"') for m in ms}),
+            "words": [m["word"] for m in ms],
+        })
+    return patterns[:top]
+
+def summarise(all_mistakes, min_count=2, top=3):
+    """Turn mistakes into a few plain-language tips about the difficult sounds."""
+    return [f'"{p["spelling"]}" sounded like {" or ".join(p["heard"])} '
+            f'({len(p["words"])} times: {", ".join(p["words"])})'
+            for p in sound_patterns(all_mistakes, min_count, top)]

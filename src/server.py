@@ -1,15 +1,23 @@
 import io
+import json
 import edge_tts
+from typing import List
 from fastapi import FastAPI, UploadFile, File, Form, Response
 from fastapi.staticfiles import StaticFiles
 from faster_whisper import WhisperModel, decode_audio
 from pydantic import BaseModel
 from partner import get_reply
+from g2p import text_to_phonemes
+from phonemes import audio_to_phonemes, load as load_wav2vec2
+from pronunciation import compare, sound_patterns
 
 app = FastAPI(title="Praatmaatje")
 
 # Load Whisper once, when the server starts
 whisper = WhisperModel("base", device="cpu", compute_type="int8")
+
+# Load wav2vec2 at startup too, so the first report doesn't wait for it
+load_wav2vec2()
 
 # Words Whisper should expect in each situation
 WHISPER_HINTS = {
@@ -68,6 +76,20 @@ async def speak(request: SpeakRequest):
         if chunk["type"] == "audio":
             mp3 += chunk["data"]
     return Response(content=mp3, media_type="audio/mpeg")
+
+@app.post("/api/pronunciation")
+def pronunciation(audio: List[UploadFile] = File(...), texts: str = Form(...)):
+    """Analyse all recordings of a session once, at the end: which difficult sounds went wrong?"""
+    sentences = json.loads(texts)
+    all_mistakes, expected_total = [], 0
+    for upload, sentence in list(zip(audio, sentences))[:20]:      # safety limit: 20 recordings
+        samples = decode_audio(io.BytesIO(upload.file.read()), sampling_rate=16000)
+        heard = audio_to_phonemes(samples)                          # what the learner really said
+        mistakes, per = compare(sentence, heard)
+        all_mistakes += mistakes
+        expected_total += len(text_to_phonemes(sentence).replace("|", " ").split())
+    score = 1 - len(all_mistakes) / expected_total if expected_total else None
+    return {"score": score, "patterns": sound_patterns(all_mistakes)}
 
 # Serve the web page (web/index.html) at the main address
 app.mount("/", StaticFiles(directory="web", html=True), name="web")
