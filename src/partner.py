@@ -1,4 +1,5 @@
 import json
+import re
 from dotenv import load_dotenv
 from runware import Runware
 from config import LLM_MODEL
@@ -57,6 +58,9 @@ Rules for corrections:
 - Report each mistake only once.
 - If there are no mistakes, return an empty list.
 """
+def only_letters(text):
+    """Lowercase text with punctuation and spaces removed, to compare two versions."""
+    return re.sub(r"[^\w]", "", text.lower())
 
 async def get_reply(history, scenario, level):
     """Send the conversation so far to the LLM; return its reply and the real mistakes."""
@@ -73,5 +77,8 @@ async def get_reply(history, scenario, level):
             "messages": history,
         })
     data = json.loads(results[0]["text"])
-    corrections = [c for c in data["corrections"] if keep_correction(c)]
+    corrections = [
+        c for c in data["corrections"]
+        if keep_correction(c) and only_letters(c["original"]) != only_letters(c["correct"])
+    ]
     return data["reply"], corrections
