@@ -39,6 +39,7 @@ class SpeakRequest(BaseModel):
 class ReplyRequest(BaseModel):
     scenario: str = "huisarts"
     level: str = "A2"
+    name: str = ""
     history: list[dict]
 
 @app.get("/api/health")
@@ -48,12 +49,14 @@ def health():
 
 @app.post("/api/transcribe")
 def transcribe(audio: UploadFile = File(...), scenario: str = Form("huisarts"),
-               context: str = Form("")):
+             context: str = Form(""), name: str = Form("")):
     """Receive a recording from the browser and return what Whisper heard."""
     data = audio.file.read()                                  # the recording, in memory only
     samples = decode_audio(io.BytesIO(data), sampling_rate=16000)
     # The situation words plus what the assistant just said give Whisper context
     hint = WHISPER_HINTS.get(scenario, WHISPER_HINTS["huisarts"]) + " " + context[:300]
+    if name:
+        hint = f"Mijn naam is {name[:40]}. " + hint
     segments, info = whisper.transcribe(samples, language="nl", beam_size=5,
                                         vad_filter=True, initial_prompt=hint)
     text = " ".join(segment.text for segment in segments).strip()
@@ -64,8 +67,8 @@ async def reply(request: ReplyRequest):
     """Get the AI partner's next line and the grammar feedback on the learner's last line."""
     history = [{"role": m["role"], "content": str(m["content"])[:1000]}
                for m in request.history[-20:] if m.get("role") in ("user", "assistant")]
-    text, corrections = await get_reply(history, request.scenario, request.level)
-    return {"reply": text, "corrections": corrections}
+    text, corrections, cost = await get_reply(history, request.scenario, request.level, request.name[:40])
+    return {"reply": text, "corrections": corrections, "cost": cost}
 
 @app.post("/api/speak")
 async def speak(request: SpeakRequest):

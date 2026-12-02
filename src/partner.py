@@ -32,10 +32,14 @@ LEVELS = {
     "B1": "clear Dutch at B1 level: normal everyday sentences",
 }
 
-def build_prompt(scenario, level):
+def build_prompt(scenario, level, name=""):
     """Write the instructions for the AI partner, for this situation and level."""
     s = SCENARIOS.get(scenario, SCENARIOS["huisarts"])
     language = LEVELS.get(level, LEVELS["A2"])
+    if name:
+        name_rule = f"- The learner's first name is {name}. You may use it. Never ask for it and never correct it."
+    else:
+        name_rule = "- If you need the learner's name, ask only for the first name."
     return f"""You are {s['role']} in the Netherlands.
 You help a Dutch learner practise a spoken conversation. The learner's goal: {s['goal']}.
 You already greeted the learner with: "{s['opening']}"
@@ -43,6 +47,7 @@ You already greeted the learner with: "{s['opening']}"
 Rules for your reply:
 - Always reply in {language}, maximum two short sentences.
 - Never switch to English, even if the learner uses English.
+ {name_rule}
 - Stay in your role and guide the conversation towards the goal.
 - If the learner made a mistake, naturally use the correct form in your reply, without pointing out the mistake.
 - Never ask for a date of birth, BSN or other personal details. A first name is enough.
@@ -62,15 +67,16 @@ def only_letters(text):
     """Lowercase text with punctuation and spaces removed, to compare two versions."""
     return re.sub(r"[^\w]", "", text.lower())
 
-async def get_reply(history, scenario, level):
+async def get_reply(history, scenario, level, name=""):
     """Send the conversation so far to the LLM; return its reply and the real mistakes."""
     async with Runware() as client:
         results = await client.run({
             "model": LLM_MODEL,
             "outputFormat": "JSON",
+            "includeCost": True,
             "jsonSchema": RESPONSE_SCHEMA,
             "settings": {
-                "systemPrompt": build_prompt(scenario, level),
+                "systemPrompt":build_prompt(scenario, level, name),
                 "thinkingLevel": "minimal",
                 "maxTokens": 400,
             },
@@ -81,4 +87,5 @@ async def get_reply(history, scenario, level):
         c for c in data["corrections"]
         if keep_correction(c) and only_letters(c["original"]) != only_letters(c["correct"])
     ]
-    return data["reply"], corrections
+    cost = results[0].get("cost") or 0
+    return data["reply"], corrections, cost
