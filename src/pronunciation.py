@@ -13,8 +13,15 @@ ACCEPTED = {
     ("d", "t"), ("b", "p"),   # ends of words are voiceless in Dutch
     ("k", "g"),               # k before b/d often sounds like g
     ("r", "ɹ"), ("r", "ʁ"), ("r", "ɾ"),  # many kinds of r are fine
+        # Calibrated on native Dutch voices (check_model.py): the model also "hears" these in native speech
+    ("aː", "ɑː"), ("aː", "a"),          # aa: model mixes up length and quality
+    ("ɛɪ", "aɪ"), ("œy", "aɪ"), ("œy", "aʊ"),  # ij and ui: model hears English-like diphthongs
+    ("u", "uː"), ("y", "yː"), ("øː", "ø"),     # oe, uu, eu: length only
+    ("eː", "eɪ"), ("ɵ", "y"), ("ɛ", "ɪ"),
+    ("ɔ", "ʊ"), ("ɔ", "oː"), ("ɑ", "ɔ"), ("ə", "ɛ"),
+    ("s", "z"), ("s", "ʃ"),
 }
-IGNORE_MISSING = {"r", "ə", "t"}  # sounds often dropped in normal speech
+IGNORE_MISSING = {"r", "ə", "t", "n"}
 
 # The difficult Dutch sounds we give feedback on: phoneme -> spelling
 FOCUS = {"œy": "ui", "u": "oe", "øː": "eu", "ɛɪ": "ij", "y": "uu", "aː": "aa"}
