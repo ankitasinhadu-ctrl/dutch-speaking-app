@@ -1,156 +1,232 @@
-<title>Praatmaatje Demo Flow</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Praatmaatje</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap">
 <style>
-/* Layout: phone-width column. Screen 1 = choose level + scenario. Screen 2 = avatar on top, transcript below, sticky talk bar, report at the end */
+/* Praatmaatje, evening theme: deep indigo with warm Dutch orange and tulip pink.
+   Wide screen: sidebar (name, level, situation) | assistant | conversation. Phone: one step at a time. */
 :root{
-  --bg:#eef2f7; --surface:#ffffff; --ink:#14213d; --muted:#5b6782;
-  --line:#d6dde9; --delft:#1f4fbf; --delft-soft:#e3ebfb; --tulip:#e4572e;
-  --ok:#1f8a5b; --ok-soft:#e2f3ea; --warn:#b4610b; --warn-soft:#fbeedb;
-  --tile:#dfe7f5; --skin:#c98b62; --skin-shade:#b07650; --hair:#3a2418; --coat-line:#c8d2e4; --lip:#9e4a3a;
+  color-scheme:dark;
+  --bg:#0e0b1e; --bg-2:#151030;
+  --surface:rgba(255,255,255,.045); --surface-2:rgba(255,255,255,.08); --solid:#1b1538;
+  --line:rgba(255,255,255,.10); --line-2:rgba(255,255,255,.18);
+  --ink:#f4f1ff; --muted:#a8a1c7; --faint:#7d769c;
+  --orange:#ff8a3d; --pink:#ff4f8b; --violet:#8f7cff; --teal:#35d6ae; --amber:#ffbe55;
+  --grad:linear-gradient(135deg,var(--orange),var(--pink));
+  --grad-cool:linear-gradient(135deg,var(--violet),var(--pink));
+  --ok:var(--teal); --ok-soft:rgba(53,214,174,.14); --warn:var(--amber); --warn-soft:rgba(255,190,85,.13);
+  --tile:#241c48; --skin:#c98b62; --skin-shade:#b07650; --hair:#3a2418; --coat-line:#c8d2e4; --lip:#9e4a3a; --tulip:var(--pink);
   --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
   --body:"Inter",ui-sans-serif,system-ui,sans-serif;
   --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0d1424; --surface:#16203a; --ink:#e7ecf6; --muted:#9aa6c2; --line:#2a3656;
-  --delft:#7ea2ff; --delft-soft:#1f2d52; --tulip:#ff7a52; --ok:#5fd19a; --ok-soft:#173a2b;
-  --warn:#f0a85a; --warn-soft:#3a2a14; --tile:#1c2947; --coat-line:#9fb0d0; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#0d1424; --surface:#16203a; --ink:#e7ecf6; --muted:#9aa6c2; --line:#2a3656;
-  --delft:#7ea2ff; --delft-soft:#1f2d52; --tulip:#ff7a52; --ok:#5fd19a; --ok-soft:#173a2b;
-  --warn:#f0a85a; --warn-soft:#3a2a14; --tile:#1c2947; --coat-line:#9fb0d0; color-scheme:dark}
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 0}
-.page{max-width:1480px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-.layout{display:flex;flex-direction:column;gap:16px}
-.panel{display:flex;flex-direction:column;gap:14px;min-width:0}
-.setup{gap:18px}
-.stage{gap:12px}
-.stage-hint,.empty-chat{color:var(--muted);text-align:center;margin:0}
-.scroll{display:flex;flex-direction:column;gap:14px}
-/* Phone: one step at a time */
-body:not(.in-call) #stage, body:not(.in-call) #callScreen{display:none}
-body.in-call #startScreen, body.in-call #stageHint, body.in-call #emptyChat{display:none}
-/* Wide screen: choices left, assistant in the middle, conversation right */
-@media (min-width:1000px){
-  .layout{display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr) minmax(360px,460px);gap:22px;
-    height:calc(100vh - 175px);min-height:580px}
-  body:not(.in-call) #stage, body:not(.in-call) #callScreen, body.in-call #startScreen{display:flex}
-  body.in-call #emptyChat{display:none}
-  .setup{overflow:auto;padding-right:4px}
-  .setup h1{font-size:24px}
-  .stage{justify-content:center;min-height:0}
-  .stage .tile{max-width:640px;width:100%;margin:0 auto}
-  .stage .avatar-svg{max-height:62vh}
-  .convo{min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px}
-  .convo .scroll{flex:1;overflow:auto;min-height:0;padding-right:4px}
-  .convo .scroll > *{flex-shrink:0}  /* keep chat and report full height, so they never overlap */
-  .convo .bar{position:static;background:none;padding:6px 0 0;gap:8px;flex-wrap:nowrap}
-  .convo .mic{padding:12px 18px;font-size:15px}
-  .convo .ghost{padding:11px 14px;font-size:14px}
-  .convo .report{border:none;padding:0}
-  .back{display:none}
-  body:not(.in-call) .convo .bar button{opacity:.45;pointer-events:none}
-}
-.note{font-size:12.5px;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:8px 12px;margin:0}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.brand{font-family:var(--display);font-weight:700;font-size:26px;letter-spacing:-.01em}
-.brand span{color:var(--tulip)}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.chip{font-size:12px;font-weight:500;padding:4px 10px;border-radius:999px;background:var(--delft-soft);color:var(--delft)}
-button{font:inherit;cursor:pointer;border:none;color:inherit}
-button:focus-visible{outline:3px solid var(--tulip);outline-offset:2px}
-h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;margin:4px 0 0;text-wrap:balance}
-.lead{color:var(--muted);margin:0}
-.label{font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px}
+html,body{margin:0}
+body{background:
+    radial-gradient(900px 600px at 85% -10%,rgba(143,124,255,.22),transparent 60%),
+    radial-gradient(700px 500px at 30% 110%,rgba(255,79,139,.14),transparent 60%),
+    var(--bg);
+  background-attachment:fixed;color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55;min-height:100vh}
+button{font:inherit;cursor:pointer;border:none;color:inherit;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
 
-/* Start screen */
-.levels{display:flex;gap:8px;flex-wrap:wrap}
-.level{flex:1;min-width:90px;background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:10px;text-align:left}
-.level b{font-family:var(--display);font-size:20px;display:block}
-.level small{color:var(--muted);font-size:12.5px}
-.level[aria-checked="true"]{border-color:var(--delft);background:var(--delft-soft)}
-.scenarios{display:flex;flex-direction:column;gap:10px}
-.scenario{display:flex;gap:14px;align-items:center;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left}
-.scenario[aria-checked="true"]{border-color:var(--tulip)}
-.scenario .ico{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:var(--delft-soft);color:var(--delft);flex:none}
-.scenario b{display:block;font-size:16px}
-.scenario small{color:var(--muted)}
-.start{background:var(--tulip);color:#fff;font-weight:600;font-size:16px;padding:15px;border-radius:999px;width:100%}
+.app{display:flex;flex-direction:column;gap:16px;padding:16px;max-width:1600px;margin:0 auto}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
 
-/* Call screen */
-.topline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.back{background:transparent;color:var(--muted);font-weight:500;padding:6px 0}
-.tile{position:relative;background:var(--tile);border-radius:18px;overflow:hidden;border:3px solid transparent;transition:border-color .2s}
-.tile.active{border-color:var(--delft)}
-.tile .name{position:absolute;left:10px;bottom:10px;background:var(--surface);font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;display:flex;align-items:center;gap:6px}
-.tile .name i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
-.tile.active .name i{background:var(--ok)}
-.tile .listen{position:absolute;right:10px;bottom:10px;background:var(--tulip);color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px}
-.avatar-svg{display:block;width:100%;height:auto;max-height:260px}
+/* Sidebar */
+.sidebar{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));border:1px solid var(--line);
+  border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:20px;min-width:0}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:42px;height:42px;border-radius:13px;background:var(--grad);display:grid;place-items:center;box-shadow:0 8px 24px rgba(255,79,139,.35);flex:none}
+.brand b{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.01em;display:block;line-height:1.1}
+.brand b span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand small{font-family:var(--mono);font-size:10.5px;color:var(--faint);letter-spacing:.12em;text-transform:uppercase}
+.label{font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.12em;color:var(--faint);margin:0 0 10px}
+.name-input{width:100%;padding:12px 14px;font:inherit;font-size:15px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.25);color:var(--ink)}
+.name-input::placeholder{color:var(--faint)}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.level{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;text-align:left;transition:border-color .15s,background .15s}
+.level:hover{border-color:var(--line-2)}
+.level b{font-family:var(--display);font-size:20px;display:block;line-height:1.2}
+.level small{color:var(--muted);font-size:12px}
+.level[aria-checked="true"]{background:linear-gradient(135deg,rgba(255,138,61,.22),rgba(255,79,139,.18));border-color:rgba(255,138,61,.7)}
+.level[aria-checked="true"] b{color:#fff}
+.scenarios{display:flex;flex-direction:column;gap:8px}
+.scenario{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:11px 12px;text-align:left;transition:border-color .15s,background .15s}
+.scenario:hover{border-color:var(--line-2)}
+.scenario .ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;color:#fff}
+.scenario[data-key="huisarts"] .ico{background:linear-gradient(135deg,#ff6b6b,#ff4f8b)}
+.scenario[data-key="gemeente"] .ico{background:linear-gradient(135deg,#5b8cff,#8f7cff)}
+.scenario[data-key="sollicitatie"] .ico{background:linear-gradient(135deg,#ffb347,#ff8a3d)}
+.scenario b{display:block;font-size:15px;font-weight:600}
+.scenario small{color:var(--muted);font-size:12.5px;line-height:1.35;display:block}
+.scenario[aria-checked="true"]{background:var(--surface-2);border-color:rgba(143,124,255,.8);box-shadow:inset 3px 0 0 var(--violet)}
+.start{background:var(--grad);color:#fff;font-weight:700;font-size:16px;padding:15px;border-radius:14px;width:100%;
+  box-shadow:0 10px 30px rgba(255,79,139,.35);transition:transform .15s,box-shadow .15s}
+.start:hover{transform:translateY(-1px);box-shadow:0 14px 34px rgba(255,79,139,.45)}
+.cost{background:linear-gradient(135deg,rgba(53,214,174,.12),rgba(143,124,255,.10));border:1px solid rgba(53,214,174,.3);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:2px}
+.cost .label{margin:0 0 4px}
+.cost b{font-family:var(--display);font-size:28px;color:var(--teal);font-variant-numeric:tabular-nums;line-height:1.15}
+.cost small{color:var(--muted);font-size:12.5px;line-height:1.4}
+.cost .free{color:var(--faint);font-size:12px;margin-top:4px}
+.note{font-size:12px;color:var(--faint);margin:0;line-height:1.45}
+
+/* Hero (before the conversation starts) */
+.hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:26px;padding:32px 28px;
+  background:radial-gradient(600px 400px at 80% 30%,rgba(143,124,255,.35),transparent 65%),
+             radial-gradient(400px 300px at 95% 90%,rgba(255,79,139,.25),transparent 70%),
+             linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));
+  display:flex;flex-direction:column;justify-content:center;gap:22px}
+.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(34px,5vw,64px);line-height:1.02;letter-spacing:-.025em;margin:0;max-width:12ch}
+.hero h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .lead{color:var(--muted);font-size:16px;max-width:46ch;margin:0}
+.orbit{position:absolute;right:-60px;top:50%;transform:translateY(-50%);width:420px;height:420px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.12);pointer-events:none}
+.orbit::before,.orbit::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+.orbit::before{inset:50px}
+.orbit::after{inset:110px;background:radial-gradient(circle,rgba(255,138,61,.45),rgba(255,79,139,.15) 50%,transparent 70%);border:none;filter:blur(4px)}
+.hero > *{flex-shrink:0}
+.hero-img{margin:0;border-radius:20px;overflow:hidden;background:#1b1538;border:1px solid var(--line);max-width:760px}
+.hero-img img{display:block;width:100%;height:auto}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;position:relative;max-width:760px}
+.step{background:rgba(14,11,30,.55);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:16px;padding:14px}
+.step i{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--orange);letter-spacing:.1em}
+.step b{display:block;font-size:15px;margin:4px 0 2px}
+.step small{color:var(--muted);font-size:13px;line-height:1.4;display:block}
+
+/* Assistant */
+.stage{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  border:1px solid var(--line);border-radius:26px;padding:18px;overflow:hidden;
+  background:radial-gradient(circle at 50% 45%,rgba(143,124,255,.28),transparent 55%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+.tile{position:relative;width:100%;max-width:520px;aspect-ratio:1/1;display:grid;place-items:center}
+.ring{position:absolute;inset:4%;border-radius:50%;
+  background:conic-gradient(from 0deg,var(--orange),var(--pink),var(--violet),var(--orange));
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+          mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+  opacity:.45;animation:spin 14s linear infinite;transition:opacity .3s}
+.glow{position:absolute;inset:12%;border-radius:50%;background:radial-gradient(circle,rgba(255,138,61,.30),rgba(143,124,255,.18) 55%,transparent 72%);
+  filter:blur(10px);transition:transform .3s,opacity .3s;opacity:.7}
+.disc{position:absolute;inset:9%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2e2460,#191334 70%);border:1px solid var(--line);overflow:hidden}
+.avatar-svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:auto;display:block}
+.tile.active .ring{opacity:1;animation-duration:4s}
+.tile.active .glow{opacity:1;transform:scale(1.08)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center}
+.name{background:rgba(14,11,30,.7);border:1px solid var(--line);font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;display:flex;align-items:center;gap:7px}
+.name i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.tile.active ~ .who .name i{background:var(--teal);box-shadow:0 0 10px var(--teal)}
+.listen{background:var(--grad);color:#fff;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px}
 #eyes{animation:blink 4.5s infinite;transform-origin:150px 128px}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
 
-.chat{display:flex;flex-direction:column;gap:10px;min-height:120px}
+/* Conversation */
+.convo{display:flex;flex-direction:column;gap:12px;min-width:0;background:rgba(14,11,30,.6);border:1px solid var(--line);border-radius:22px;padding:14px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.back{color:var(--muted);font-weight:500;padding:4px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(143,124,255,.18);color:#c9c0ff;border:1px solid rgba(143,124,255,.35)}
+.chip.warm{background:rgba(255,138,61,.15);color:#ffc29a;border-color:rgba(255,138,61,.35)}
+.scroll{display:flex;flex-direction:column;gap:14px}
+.empty-chat{color:var(--muted);text-align:center;margin:auto 0}
+.chat{display:flex;flex-direction:column;gap:10px}
 .row{display:flex;flex-direction:column;gap:6px;max-width:88%}
 .row.ai{align-self:flex-start}
 .row.me{align-self:flex-end;align-items:flex-end}
-.msg{padding:10px 13px;border-radius:14px;min-width:0}
-.ai .msg{background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg{padding:10px 14px;border-radius:16px;min-width:0}
+.ai .msg{background:var(--surface-2);border:1px solid var(--line);border-bottom-left-radius:5px}
 .me .line{display:flex;gap:8px;align-items:center}
-.me .msg{background:var(--delft);color:#fff;border-bottom-right-radius:4px}
+.me .msg{background:var(--grad-cool);color:#fff;border-bottom-right-radius:5px}
 .fb{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:14px}
 .fb.good{background:var(--ok-soft);color:var(--ok)}
 .fb.tip{background:var(--warn-soft);color:var(--warn)}
-.fbpanel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px;max-width:100%}
-.fbpanel .said{text-decoration:line-through;color:var(--warn)}
-.fbpanel .right{color:var(--ok);font-weight:600}
-.fbpanel .why{color:var(--muted);display:block}
+.fbpanel{background:var(--solid);border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:13.5px;max-width:100%}
+.said{text-decoration:line-through;color:#ff9a9a}
+.right{color:var(--ok);font-weight:600}
+.why{color:var(--muted);display:block}
 .typing{color:var(--muted);font-style:italic;margin:0;font-size:13.5px}
-
-.bar{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 0 calc(16px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
-.mic{display:flex;align-items:center;gap:10px;background:var(--tulip);color:#fff;font-weight:600;padding:14px 22px;border-radius:999px;font-size:16px}
-.mic .dot{width:12px;height:12px;border-radius:50%;background:#fff}
+.bar{display:flex;gap:8px;align-items:center;justify-content:center;padding-top:4px;flex-wrap:wrap}
+.mic,.ghost{white-space:nowrap}
+.mic{display:flex;align-items:center;gap:10px;background:var(--grad);color:#fff;font-weight:700;padding:13px 22px;border-radius:999px;font-size:15px;box-shadow:0 8px 24px rgba(255,79,139,.35)}
+.mic .dot{width:11px;height:11px;border-radius:50%;background:#fff}
+.mic.rec{background:linear-gradient(135deg,#ff4f6d,#e0204f);box-shadow:0 0 0 6px rgba(255,79,109,.2)}
 .mic.rec .dot{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.25}}
-.mic:disabled{opacity:.5;cursor:default}
-.ghost{background:transparent;border:1px solid var(--line);padding:13px 18px;border-radius:999px;font-weight:500}
+.mic:disabled{opacity:.55;cursor:default;box-shadow:none}
+.ghost{border:1px solid var(--line-2);padding:12px 16px;border-radius:999px;font-weight:500;font-size:14px;color:var(--ink)}
+.ghost:hover{background:var(--surface)}
 .ghost[aria-pressed="false"]{opacity:.6}
-@media (prefers-reduced-motion:reduce){#eyes,.mic.rec .dot{animation:none}}
+.ghost:disabled{opacity:.45;cursor:default}
 
 /* Report */
-.report{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
-.report h2{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
-.report h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 6px}
+.report{display:flex;flex-direction:column;gap:14px}
+.reportbox{flex-direction:column;gap:16px;border:1px solid var(--line);border-radius:26px;padding:22px;
+  background:radial-gradient(500px 300px at 100% 0%,rgba(53,214,174,.14),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+.reportbox .again{align-self:flex-start;background:var(--grad);color:#fff;font-weight:700;padding:12px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(255,79,139,.3)}
+.retry{align-self:center;color:var(--muted);font-size:13.5px;padding:2px 8px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
+.retry:hover{color:var(--ink)}
+.report h2{font-family:var(--display);font-weight:800;font-size:28px;margin:0}
+.report h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint);margin:0 0 8px}
+.score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.score div{border-radius:14px;padding:12px;border:1px solid var(--line)}
+.score div:nth-child(1){background:rgba(143,124,255,.15)}
+.score div:nth-child(2){background:rgba(255,190,85,.12)}
+.score div:nth-child(3){background:rgba(53,214,174,.13)}
+.score b{font-family:var(--display);font-size:26px;display:block;font-variant-numeric:tabular-nums;line-height:1.1}
+.score div:nth-child(1) b{color:#c9c0ff}
+.score div:nth-child(2) b{color:var(--amber)}
+.score div:nth-child(3) b{color:var(--teal)}
+.score small{color:var(--muted);font-size:12px}
 .list{display:flex;flex-direction:column;gap:8px}
-.item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:2px}
-.item .said{text-decoration:line-through;color:var(--warn)}
-.item .right{color:var(--ok);font-weight:600}
-.item .why{color:var(--muted);font-size:13.5px}
-.sound{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--warn-soft)}
-.sound .ipa{font-family:var(--mono);font-size:18px;color:var(--warn);min-width:48px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.item .why{font-size:13.5px}
+.sound{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--warn-soft);border:1px solid rgba(255,190,85,.25)}
+.sound .ipa{font-family:var(--mono);font-size:18px;color:var(--amber);min-width:48px}
 .sound .words{font-size:13px;color:var(--muted)}
-.score{display:flex;gap:10px;flex-wrap:wrap}
-.score div{flex:1;min-width:110px;background:var(--ok-soft);border-radius:10px;padding:10px 12px}
-.score b{font-family:var(--display);font-size:22px;display:block;color:var(--ok);font-variant-numeric:tabular-nums}
-.score small{color:var(--muted)}
+
+/* Which part shows when (phone: one step at a time) */
+#stage,#callScreen,#reportBox{display:none}
+body.in-call #hero{display:none}
+body.in-call #stage,body.in-call #callScreen{display:flex}
+body.in-call #startScreen{display:none}
+body.show-report #stage{display:none}
+body.show-report #reportBox{display:flex}
+#stage .tile{max-width:260px}
+
+/* Wide screen */
+@media (min-width:1000px){
+  .app{display:grid;grid-template-columns:320px minmax(0,1fr);height:100vh;padding:18px;gap:18px}
+  .sidebar{overflow:auto}
+  body.in-call #startScreen{display:flex}
+  .main{min-height:0}
+  #hero{flex:1;overflow:auto;justify-content:flex-start}
+  body.in-call .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,460px);gap:18px}
+  .stage,.convo,.reportbox{min-height:0}
+  .reportbox{overflow:auto}
+  #stage .tile{max-width:min(520px,62vh)}
+  .convo .scroll{flex:1;overflow:auto;min-height:0;padding-right:4px}
+  .convo .scroll > *{flex-shrink:0}   /* chat and report keep their full height, so they never overlap */
+  .back{display:none}
+}
+@media (max-width:999px){ .orbit{opacity:.5} .bar{position:sticky;bottom:0;background:linear-gradient(transparent,#110d24 35%);padding:16px 0 12px} }
+@media (prefers-reduced-motion:reduce){#eyes,.mic.rec .dot,.ring{animation:none}}
 </style>
+</head>
+<body>
+<div class="app">
 
-<div class="page">
-  <p class="note">Prototype with example data. The buttons play a pre-written conversation; the assistant speaks with your browser's Dutch voice if it has one. In the real app your microphone, Whisper, the AI partner, Fenna's voice and wav2vec2 do the work.</p>
-  <header>
-    <div class="brand">Praat<span>maatje</span></div>
-  </header>
-
-  <main class="layout">
-  <!-- Left: choose level and situation -->
-  <section id="startScreen" class="panel setup">
+  <!-- Sidebar: name, level and situation -->
+  <aside id="startScreen" class="sidebar">
+    <div class="brand">
+      <span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/></svg></span>
+      <div><b>Praat<span>maatje</span></b><small>Dutch speaking practice</small></div>
+    </div>
     <div>
-      <h1>Oefen een echt gesprek in het Nederlands</h1>
-      <p class="lead">Choose your level and a situation. You speak, the assistant answers, and you get feedback at the end.</p>
+      <p class="label">Jouw naam (optioneel)</p>
+      <input id="nameInput" class="name-input" type="text" maxlength="40" placeholder="Bijvoorbeeld: Ankita" autocomplete="given-name">
     </div>
     <div>
       <p class="label">Jouw niveau</p>
@@ -164,70 +240,93 @@ h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1.15;ma
       <p class="label">Kies een situatie</p>
       <div class="scenarios" role="radiogroup" aria-label="Situatie" id="scenarioList"></div>
     </div>
-    <button class="start" id="startBtn">Start gesprek</button>
-    <p class="lead" style="font-size:13px">Tip: op een breed scherm kun je hier altijd een nieuw gesprek starten.</p>
-  </section>
-
-  <!-- Middle: the assistant -->
-  <section id="stage" class="panel stage">
-    <div class="tile" id="aiTile">
-      <svg class="avatar-svg" viewBox="0 30 300 240" role="img" aria-label="Pratende assistent">
-        <rect y="0" width="300" height="300" fill="var(--tile)"/>
-        <g id="prop"></g>
-        <path id="coat" d="M60 300c4-62 42-92 90-92s86 30 90 92z" fill="#ffffff" stroke="var(--coat-line)" stroke-width="2"/>
-        <path d="M128 212l22 40 22-40" fill="none" stroke="var(--coat-line)" stroke-width="2"/>
-        <rect x="134" y="180" width="32" height="34" rx="10" fill="var(--skin-shade)"/>
-        <path d="M86 132c-6-58 26-88 64-88s70 30 64 88c-4 30-14 50-14 50H100s-10-20-14-50z" fill="var(--hair)"/>
-        <ellipse cx="150" cy="135" rx="50" ry="60" fill="var(--skin)"/>
-        <ellipse cx="100" cy="140" rx="8" ry="12" fill="var(--skin-shade)"/>
-        <ellipse cx="200" cy="140" rx="8" ry="12" fill="var(--skin-shade)"/>
-        <path d="M100 112c10-34 36-44 62-38 20 4 34 20 38 40-18-14-40-20-62-18-16 2-28 8-38 16z" fill="var(--hair)"/>
-        <g id="eyes">
-          <ellipse cx="131" cy="130" rx="6" ry="7" fill="#1d1410"/>
-          <ellipse cx="169" cy="130" rx="6" ry="7" fill="#1d1410"/>
-          <circle cx="133" cy="128" r="2" fill="#fff"/><circle cx="171" cy="128" r="2" fill="#fff"/>
-        </g>
-        <path d="M120 116q11-6 22 0M158 116q11-6 22 0" fill="none" stroke="var(--hair)" stroke-width="3" stroke-linecap="round"/>
-        <path d="M150 136q-4 14 2 16" fill="none" stroke="var(--skin-shade)" stroke-width="2.5" stroke-linecap="round"/>
-        <ellipse cx="122" cy="154" rx="9" ry="5" fill="var(--tulip)" opacity=".18"/>
-        <ellipse cx="178" cy="154" rx="9" ry="5" fill="var(--tulip)" opacity=".18"/>
-        <ellipse id="mouthOpen" cx="150" cy="166" rx="11" ry="1" fill="#5a1f1a"/>
-        <path id="mouthLine" d="M138 165q12 8 24 0" fill="none" stroke="var(--lip)" stroke-width="3" stroke-linecap="round"/>
-      </svg>
-      <span class="name"><i></i><span id="aiName">Sanne</span></span>
-      <span class="listen" id="listenTag" hidden>Luistert naar jou…</span>
+    <button class="start" id="startBtn">Begin gesprek</button>
+    <div class="cost" id="costBox" aria-live="polite">
+      <p class="label">Kosten van dit gesprek</p>
+      <b id="costTotal">$0.0000</b>
+      <small id="costDetail">AI partner (Gemini): 0 beurten</small>
+      <small class="free">Spraakherkenning, uitspraakanalyse en stem: lokaal of gratis, $0.</small>
     </div>
-    <p class="stage-hint" id="stageHint">Kies links je niveau en een situatie, en druk op <b>Start gesprek</b>.</p>
-  </section>
+    <p class="note"><b>Je praat met een AI-assistent, niet met een echt persoon.</b> Je opnames worden niet bewaard.</p>
+    <p class="note">Prototype with an example conversation, no microphone needed. In the real app your voice goes to Whisper, a language model replies and checks grammar, and wav2vec2 analyses pronunciation.</p>
+  </aside>
 
-  <!-- Right: conversation and feedback -->
-  <section id="callScreen" class="panel convo">
-    <div class="topline">
-      <button class="back" id="backBtn">← Ander gesprek</button>
-      <div class="chips"><span class="chip" id="chipLevel">A2</span><span class="chip" id="chipScenario">Huisarts</span></div>
-    </div>
+  <main class="main">
+    <!-- Before the conversation: welcome -->
+    <section id="hero" class="hero">
+      <h1>Spreek <span>Nederlands</span> zonder angst.</h1>
+      <p class="lead">Choose your level and a real situation. You speak, the assistant answers like a patient Dutch person, and you get feedback at the end.</p>
+      <figure class="hero-img"><img src="hero.png" width="1920" height="1080" alt="Illustration: a nervous learner practises speaking Dutch with the Praatmaatje app on a phone and becomes a confident, happy speaker."></figure>
+      <div class="steps">
+        <div class="step"><i>01</i><b>Kies</b><small>Your level and a situation on the left.</small></div>
+        <div class="step"><i>02</i><b>Spreek</b><small>Talk out loud. The assistant listens and replies in Dutch.</small></div>
+        <div class="step"><i>03</i><b>Leer</b><small>Grammar tips and the sounds to practise.</small></div>
+      </div>
+    </section>
 
+    <!-- The assistant -->
+    <section id="stage" class="stage">
+      <div class="tile" id="aiTile">
+        <div class="glow"></div><div class="ring"></div>
+        <div class="disc"><svg class="avatar-svg" viewBox="0 30 300 240" role="img" aria-label="Pratende assistent">
+          <g id="prop"></g>
+          <path id="coat" d="M60 300c4-62 42-92 90-92s86 30 90 92z" fill="#ffffff" stroke="var(--coat-line)" stroke-width="2"/>
+          <path d="M128 212l22 40 22-40" fill="none" stroke="var(--coat-line)" stroke-width="2"/>
+          <rect x="134" y="180" width="32" height="34" rx="10" fill="var(--skin-shade)"/>
+          <path d="M86 132c-6-58 26-88 64-88s70 30 64 88c-4 30-14 50-14 50H100s-10-20-14-50z" fill="var(--hair)"/>
+          <ellipse cx="150" cy="135" rx="50" ry="60" fill="var(--skin)"/>
+          <ellipse cx="100" cy="140" rx="8" ry="12" fill="var(--skin-shade)"/>
+          <ellipse cx="200" cy="140" rx="8" ry="12" fill="var(--skin-shade)"/>
+          <path d="M100 112c10-34 36-44 62-38 20 4 34 20 38 40-18-14-40-20-62-18-16 2-28 8-38 16z" fill="var(--hair)"/>
+          <g id="eyes">
+            <ellipse cx="131" cy="130" rx="6" ry="7" fill="#1d1410"/>
+            <ellipse cx="169" cy="130" rx="6" ry="7" fill="#1d1410"/>
+            <circle cx="133" cy="128" r="2" fill="#fff"/><circle cx="171" cy="128" r="2" fill="#fff"/>
+          </g>
+          <path d="M120 116q11-6 22 0M158 116q11-6 22 0" fill="none" stroke="var(--hair)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M150 136q-4 14 2 16" fill="none" stroke="var(--skin-shade)" stroke-width="2.5" stroke-linecap="round"/>
+          <ellipse cx="122" cy="154" rx="9" ry="5" fill="var(--pink)" opacity=".2"/>
+          <ellipse cx="178" cy="154" rx="9" ry="5" fill="var(--pink)" opacity=".2"/>
+          <ellipse id="mouthOpen" cx="150" cy="166" rx="11" ry="1" fill="#5a1f1a"/>
+          <path id="mouthLine" d="M138 165q12 8 24 0" fill="none" stroke="var(--lip)" stroke-width="3" stroke-linecap="round"/>
+        </svg></div>
+      </div>
+      <div class="who">
+        <span class="name"><i></i><span id="aiName">Sanne</span></span>
+        <span class="listen" id="listenTag" hidden>Luistert naar jou…</span>
+      </div>
+    </section>
 
-    <div class="scroll">
-      <p class="empty-chat" id="emptyChat">Hier verschijnt jullie gesprek, met feedback bij elke zin.</p>
-      <div class="chat" id="chat" aria-live="polite"></div>
-      <section class="report" id="report" hidden></section>
-    </div>
+    <!-- Feedback report: its own box, shown in place of the assistant when the conversation ends -->
+    <section id="reportBox" class="reportbox" aria-live="polite">
+      <section class="report" id="report"></section>
+      <button class="again" id="againBtn">Nieuw gesprek</button>
+    </section>
 
-    <div class="bar">
-      <button class="mic" id="mic"><span class="dot"></span><span id="micLabel">Begin</span></button>
-      <button class="ghost" id="sound" aria-pressed="true">Geluid aan</button>
-      <button class="ghost" id="stop">Stop en rapport</button>
-    </div>
-  </section>
+    <!-- Conversation -->
+    <section id="callScreen" class="convo">
+      <div class="topline">
+        <button class="back" id="backBtn">← Ander gesprek</button>
+        <div class="chips"><span class="chip warm" id="chipLevel">A2</span><span class="chip" id="chipScenario">Huisarts</span></div>
+      </div>
+      <div class="scroll">
+        <div class="chat" id="chat" aria-live="polite"></div>
+      </div>
+      <button class="retry" id="retry" hidden>Verkeerd verstaan? Zeg je laatste zin opnieuw</button>
+      <div class="bar">
+        <button class="mic" id="mic"><span class="dot"></span><span id="micLabel">Spreek</span></button>
+        <button class="ghost" id="sound" aria-pressed="true" title="Zet de stem van de assistent aan of uit">Stem aan</button>
+        <button class="ghost" id="stop">Gesprek afronden</button>
+      </div>
+    </section>
   </main>
 </div>
 
 <script>
 const ICONS = {
-  huisarts:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
-  gemeente:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 20h18"/></svg>',
-  sollicitatie:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/></svg>'
+  huisarts:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  gemeente:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10l9-6 9 6M5 10v9M19 10v9M9 10v9M15 10v9M3 20h18"/></svg>',
+  sollicitatie:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18"/></svg>'
 };
 const SCENARIOS = {
   huisarts:{
@@ -268,12 +367,20 @@ const SCENARIOS = {
   }
 };
 
+
 const $=id=>document.getElementById(id);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let level="A2", scenarioKey="huisarts", turn=-1, soundOn=true, mouthTimer=null, tips=[];
+let level="A2", scenarioKey="huisarts", turn=-1, soundOn=true, mouthTimer=null, tips=[], lastTurn=null;
+let costTotal=0, costTurns=0;
+const COST_PER_TURN=0.0004;                     // measured in the real app: about $0.0003 to $0.0004 per turn
+function showCost(){
+  $("costTotal").textContent="$"+costTotal.toFixed(4);
+  $("costDetail").textContent=`AI partner (Gemini): ${costTurns} ${costTurns===1?"beurt":"beurten"} (voorbeeld)`;
+}
+const learnerName=()=>$("nameInput").value.trim().slice(0,40);
 
-/* Start screen */
+/* Sidebar choices */
 const list=$("scenarioList");
 for(const [key,s] of Object.entries(SCENARIOS)){
   const b=document.createElement("button");
@@ -289,34 +396,40 @@ document.querySelectorAll(".level").forEach(b=>b.addEventListener("click",()=>{
 }));
 
 $("startBtn").addEventListener("click",()=>{
-  if(typeof stopVoice==="function") stopVoice(); else if("speechSynthesis" in window) speechSynthesis.cancel();
-  stopTalking();
+  stopVoice(); stopTalking();
   const s=SCENARIOS[scenarioKey];
-  $("chipLevel").textContent=level; $("chipScenario").textContent=s.chip; $("aiName").textContent=s.name;
+  $("chipLevel").textContent=level; $("chipScenario").textContent=s.chip; $("aiName").textContent=s.name+" (AI)";
   $("coat").setAttribute("fill",s.coat);
   $("prop").innerHTML = s.prop==="cross"
-    ? '<rect x="205" y="50" width="62" height="78" rx="6" fill="var(--surface)" opacity=".6"/><path d="M224 80h24M236 68v24" stroke="var(--tulip)" stroke-width="7" stroke-linecap="round"/>'
-    : '<rect x="205" y="50" width="62" height="78" rx="6" fill="var(--surface)" opacity=".45"/><path d="M216 70h40M216 84h40M216 98h28" stroke="var(--delft)" stroke-width="4" stroke-linecap="round" opacity=".6"/>';
+    ? '<rect x="212" y="58" width="56" height="70" rx="10" fill="#ffffff" opacity=".1"/><path d="M228 93h24M240 81v24" stroke="var(--pink)" stroke-width="7" stroke-linecap="round"/>'
+    : '';
   resetCall();
   document.body.classList.add("in-call"); window.scrollTo(0,0);
+  openConversation();
 });
-$("backBtn").addEventListener("click",()=>{
-  if("speechSynthesis" in window) speechSynthesis.cancel(); stopTalking();
-  document.body.classList.remove("in-call");
-});
+$("againBtn").addEventListener("click",()=>$("startBtn").click());
+$("backBtn").addEventListener("click",()=>{ stopVoice(); stopTalking(); document.body.classList.remove("in-call"); });
 function resetCall(){
-  turn=-1; tips=[]; $("chat").innerHTML=""; $("report").hidden=true;
-  $("mic").disabled=false; $("micLabel").textContent="Begin";
+  turn=-1; tips=[]; lastTurn=null; $("chat").innerHTML=""; $("report").innerHTML="";
+  costTotal=0; costTurns=0; showCost();
+  document.body.classList.remove("show-report"); $("retry").hidden=true; $("stop").disabled=false;
+  mic.disabled=false; mic.classList.remove("rec"); $("listenTag").hidden=true; $("micLabel").textContent="Spreek";
+}
+async function openConversation(){
+  const s=SCENARIOS[scenarioKey];
+  mic.disabled=true; $("micLabel").textContent="Even luisteren…";
+  await speak(s.opening); turn=0;
+  mic.disabled=false; $("micLabel").textContent="Spreek";
 }
 
-/* Avatar talking */
+/* Avatar talking (the demo uses the browser's own Dutch voice, if it has one) */
 const mouthOpen=$("mouthOpen"), mouthLine=$("mouthLine"), aiTile=$("aiTile");
 function setMouth(o){ mouthOpen.setAttribute("ry",(1+o*9).toFixed(1)); mouthOpen.setAttribute("rx",(11-o*2).toFixed(1)); mouthLine.style.opacity=o>.15?0:1; }
 function startTalking(){ aiTile.classList.add("active"); if(reduced){setMouth(.4);return;}
   mouthTimer=setInterval(()=>setMouth(Math.random()<.2?.05:.25+Math.random()*.75),110); }
 function stopTalking(){ clearInterval(mouthTimer); setMouth(0); aiTile.classList.remove("active"); }
+function stopVoice(){ if("speechSynthesis" in window) speechSynthesis.cancel(); }
 function dutchVoice(){ if(!("speechSynthesis" in window)) return null; return speechSynthesis.getVoices().find(v=>/^nl/i.test(v.lang))||null; }
-
 function addAi(text){
   const row=document.createElement("div"); row.className="row ai";
   const m=document.createElement("div"); m.className="msg"; m.textContent=text;
@@ -333,60 +446,74 @@ function speak(text){
     }catch(e){ setTimeout(finish,fallback); }
   });
 }
-function addMe(text, fb){
+function addMe(text, fbs){
   const row=document.createElement("div"); row.className="row me";
   const line=document.createElement("div"); line.className="line";
   const btn=document.createElement("button");
-  btn.className="fb "+(fb?"tip":"good"); btn.textContent=fb?"!":"✓";
-  btn.setAttribute("aria-label", fb?"Toon feedback":"Geen fouten"); btn.setAttribute("aria-expanded","false");
+  btn.className="fb "+(fbs.length?"tip":"good"); btn.textContent=fbs.length?"!":"✓";
+  btn.setAttribute("aria-label", fbs.length?"Toon feedback":"Geen fouten"); btn.setAttribute("aria-expanded","false");
   const m=document.createElement("div"); m.className="msg"; m.textContent=text;
   line.append(btn,m); row.appendChild(line);
   const panel=document.createElement("div"); panel.className="fbpanel"; panel.hidden=true;
-  if(fb){ panel.innerHTML='<span class="said"></span> → <span class="right"></span><span class="why"></span>';
-    panel.querySelector(".said").textContent=fb.said; panel.querySelector(".right").textContent=fb.right; panel.querySelector(".why").textContent=fb.why; }
-  else panel.textContent="Goed gezegd! Geen grammaticafouten.";
+  if(fbs.length){
+    fbs.forEach(fb=>{ const d=document.createElement("div");
+      d.innerHTML='<span class="said"></span> → <span class="right"></span><span class="why"></span>';
+      d.querySelector(".said").textContent=fb.said; d.querySelector(".right").textContent=fb.right; d.querySelector(".why").textContent=fb.why;
+      panel.appendChild(d); });
+  } else panel.textContent="Goed gezegd! Geen grammaticafouten.";
   row.appendChild(panel);
   btn.addEventListener("click",()=>{ panel.hidden=!panel.hidden; btn.setAttribute("aria-expanded",!panel.hidden); });
   $("chat").appendChild(row); row.scrollIntoView({block:"nearest"});
 }
 
+/* Scripted turns: the example learner "speaks", the assistant answers */
 const mic=$("mic");
 mic.addEventListener("click", async ()=>{
   const s=SCENARIOS[scenarioKey];
+  if(turn===-1){ await openConversation(); return; }
   if(turn>=s.turns.length) return;
-  mic.disabled=true;
-  if(turn===-1){ await speak(s.opening); turn=0; }
-  else{
-    const t=s.turns[turn];
-    mic.classList.add("rec"); $("micLabel").textContent="Luisteren…"; $("listenTag").hidden=false;
-    await wait(1500);
-    mic.classList.remove("rec"); $("listenTag").hidden=true;
-    addMe(t.me,t.fb); if(t.fb) tips.push(t.fb);
-    const th=document.createElement("p"); th.className="typing"; th.textContent="…"; $("chat").appendChild(th);
-    await wait(900); th.remove();
-    await speak(t.ai); turn++;
-  }
+  const t=s.turns[turn];
+  mic.disabled=true; $("retry").hidden=true;
+  mic.classList.add("rec"); $("micLabel").textContent="Luisteren…"; $("listenTag").hidden=false;
+  await wait(1500);
+  mic.classList.remove("rec"); $("listenTag").hidden=true; $("micLabel").textContent="Verwerken…";
+  const fbs=t.fb?[t.fb]:[];
+  lastTurn={mark:$("chat").children.length, nfb:fbs.length};
+  addMe(t.me,fbs); tips.push(...fbs);
+  const th=document.createElement("p"); th.className="typing"; th.textContent="…"; $("chat").appendChild(th);
+  await wait(900); th.remove();
+  costTotal+=COST_PER_TURN; costTurns++; showCost();
+  await speak(t.ai); turn++;
   mic.disabled=turn>=s.turns.length;
   $("micLabel").textContent = turn>=s.turns.length ? "Gesprek klaar" : "Spreek";
+  $("retry").hidden=false;
+});
+/* Say the last sentence again (in the real app: when Whisper misheard) */
+$("retry").addEventListener("click",()=>{
+  if(!lastTurn || (mic.disabled && turn<SCENARIOS[scenarioKey].turns.length)) return;
+  stopVoice(); stopTalking();
+  const chat=$("chat");
+  while(chat.children.length>lastTurn.mark) chat.lastElementChild.remove();
+  tips.splice(tips.length-lastTurn.nfb, lastTurn.nfb); turn--;
+  lastTurn=null; $("retry").hidden=true; mic.disabled=false; $("micLabel").textContent="Spreek opnieuw";
 });
 $("sound").addEventListener("click",e=>{
   soundOn=!soundOn; e.currentTarget.setAttribute("aria-pressed",soundOn);
-  e.currentTarget.textContent=soundOn?"Geluid aan":"Geluid uit";
-  if(!soundOn && "speechSynthesis" in window) speechSynthesis.cancel();
+  e.currentTarget.textContent=soundOn?"Stem aan":"Stem uit";
+  if(!soundOn) stopVoice();
 });
 
+/* Feedback report (example data) */
 $("stop").addEventListener("click", async ()=>{
-  if("speechSynthesis" in window) speechSynthesis.cancel(); stopTalking();
-  const s=SCENARIOS[scenarioKey], r=$("report");
-  r.hidden=false; r.innerHTML='<h2>Sessierapport</h2><p class="typing">Uitspraak analyseren… (wav2vec2)</p>';
-  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
-  await wait(1500);
-  const spoken=Math.max(turn,0);
-  r.innerHTML=`<h2>Sessierapport</h2>
+  stopVoice(); stopTalking();
+  const s=SCENARIOS[scenarioKey], r=$("report"), spoken=Math.max(turn,0);
+  mic.disabled=true; $("micLabel").textContent="Afgerond"; $("retry").hidden=true; $("stop").disabled=true;
+  document.body.classList.add("show-report");
+  r.innerHTML=`<h2>Jouw feedback</h2>
     <div class="score">
       <div><b>${spoken}</b><small>beurten gesproken</small></div>
       <div><b>${tips.length}</b><small>grammatica-tips</small></div>
-      <div><b>${spoken?"84%":"–"}</b><small>klanken correct</small></div>
+      <div><b id="soundScore">…</b><small>klanken correct</small></div>
     </div>
     <div><h3>Grammatica</h3><div class="list" id="gList"></div></div>
     <div><h3>Klanken om te oefenen</h3><div class="list" id="sList"></div></div>`;
@@ -395,11 +522,16 @@ $("stop").addEventListener("click", async ()=>{
   tips.forEach(t=>{ const d=document.createElement("div"); d.className="item";
     d.innerHTML='<span class="said"></span><span class="right"></span><span class="why"></span>';
     d.querySelector(".said").textContent=t.said; d.querySelector(".right").textContent=t.right; d.querySelector(".why").textContent=t.why; g.appendChild(d); });
+  $("reportBox").scrollTop=0; $("reportBox").scrollIntoView({block:"start"});
   const sl=$("sList");
-  if(!spoken) sl.innerHTML='<p class="typing">Spreek eerst een paar zinnen.</p>';
-  else s.sounds.forEach(x=>{ const d=document.createElement("div"); d.className="sound";
+  if(!spoken){ sl.innerHTML='<p class="typing">Spreek eerst een paar zinnen.</p>'; $("soundScore").textContent="–"; return; }
+  sl.innerHTML='<p class="typing">Uitspraak analyseren… (wav2vec2)</p>';
+  await wait(1500);
+  $("soundScore").textContent="85%"; sl.innerHTML="";
+  s.sounds.forEach(x=>{ const d=document.createElement("div"); d.className="sound";
     d.innerHTML='<span class="ipa"></span><div><b></b><div class="words"></div></div>';
     d.querySelector(".ipa").textContent=x.ipa; d.querySelector("b").textContent=x.tip; d.querySelector(".words").textContent=x.words; sl.appendChild(d); });
-  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});  // show the finished report
 });
 </script>
+</body>
+</html>
