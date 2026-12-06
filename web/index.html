@@ -244,6 +244,7 @@ body.show-report #reportBox{display:flex}
       <small id="costDetail">AI partner (Gemini): 0 beurten</small>
       <small class="free">Spraakherkenning, uitspraakanalyse en stem: lokaal of gratis, $0.</small>
     </div>
+    <p class="note"><b>Je praat met een AI-assistent, niet met een echt persoon.</b> Je opnames worden niet bewaard.</p>
     <p class="note">Work in progress: your voice is transcribed by Whisper, the AI partner replies and checks grammar, and wav2vec2 analyses pronunciation at the end.</p>
   </aside>
 
@@ -374,7 +375,7 @@ $("startBtn").addEventListener("click",()=>{
   stopVoice(); stopTalking();
   if(recorder && recorder.state!=="inactive"){ recorder.onstop=null; recorder.stop(); recorder.stream.getTracks().forEach(t=>t.stop()); }
   const s=SCENARIOS[scenarioKey];
-  $("chipLevel").textContent=level; $("chipScenario").textContent=s.chip; $("aiName").textContent=s.name;
+  $("chipLevel").textContent=level; $("chipScenario").textContent=s.chip; $("aiName").textContent=s.name+" (AI)";
   $("coat").setAttribute("fill",s.coat);
   $("prop").innerHTML = s.prop==="cross"
     ? '<rect x="212" y="58" width="56" height="70" rx="10" fill="#ffffff" opacity=".1"/><path d="M228 93h24M240 81v24" stroke="var(--pink)" stroke-width="7" stroke-linecap="round"/>'
