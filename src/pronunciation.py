@@ -89,7 +89,7 @@ def sound_patterns(all_mistakes, min_count=2, top=3):
     by_sound = defaultdict(list)
     for m in all_mistakes:
         # all focus sounds are vowels; a consonant "heard" instead means the alignment slipped
-        if m["expected"] in FOCUS and m["heard"] and set(m["heard"]) & VOWEL_LETTERS:
+        if m["expected"] in FOCUS and m["heard"] and set(m["heard"]) & VOWEL_LETTERS and not any(ch.isdigit() for ch in m["heard"]):
             by_sound[m["expected"]].append(m)
     patterns = []
     for exp, ms in sorted(by_sound.items(), key=lambda item: -len(item[1])):
