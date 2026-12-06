@@ -156,10 +156,16 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .ghost{border:1px solid var(--line-2);padding:12px 16px;border-radius:999px;font-weight:500;font-size:14px;color:var(--ink)}
 .ghost:hover{background:var(--surface)}
 .ghost[aria-pressed="false"]{opacity:.6}
+.ghost:disabled{opacity:.45;cursor:default}
 
 /* Report */
-.report{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line);padding-top:14px}
-.report h2{font-family:var(--display);font-weight:800;font-size:22px;margin:0}
+.report{display:flex;flex-direction:column;gap:14px}
+.reportbox{flex-direction:column;gap:16px;border:1px solid var(--line);border-radius:26px;padding:22px;
+  background:radial-gradient(500px 300px at 100% 0%,rgba(53,214,174,.14),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015))}
+.reportbox .again{align-self:flex-start;background:var(--grad);color:#fff;font-weight:700;padding:12px 20px;border-radius:999px;box-shadow:0 8px 24px rgba(255,79,139,.3)}
+.retry{align-self:center;color:var(--muted);font-size:13.5px;padding:2px 8px;border-radius:8px;text-decoration:underline;text-underline-offset:3px}
+.retry:hover{color:var(--ink)}
+.report h2{font-family:var(--display);font-weight:800;font-size:28px;margin:0}
 .report h3{font-size:11.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint);margin:0 0 8px}
 .score{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .score div{border-radius:14px;padding:12px;border:1px solid var(--line)}
@@ -179,10 +185,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .sound .words{font-size:13px;color:var(--muted)}
 
 /* Which part shows when (phone: one step at a time) */
-#stage,#callScreen{display:none}
+#stage,#callScreen,#reportBox{display:none}
 body.in-call #hero{display:none}
 body.in-call #stage,body.in-call #callScreen{display:flex}
 body.in-call #startScreen{display:none}
+body.show-report #stage{display:none}
+body.show-report #reportBox{display:flex}
 #stage .tile{max-width:260px}
 
 /* Wide screen */
@@ -193,7 +201,8 @@ body.in-call #startScreen{display:none}
   .main{min-height:0}
   #hero{flex:1}
   body.in-call .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,460px);gap:18px}
-  .stage,.convo{min-height:0}
+  .stage,.convo,.reportbox{min-height:0}
+  .reportbox{overflow:auto}
   #stage .tile{max-width:min(520px,62vh)}
   .convo .scroll{flex:1;overflow:auto;min-height:0;padding-right:4px}
   .convo .scroll > *{flex-shrink:0}   /* chat and report keep their full height, so they never overlap */
@@ -284,7 +293,13 @@ body.in-call #startScreen{display:none}
       </div>
     </section>
 
-    <!-- Conversation and feedback -->
+    <!-- Feedback report: its own box, shown in place of the assistant when the conversation ends -->
+    <section id="reportBox" class="reportbox" aria-live="polite">
+      <section class="report" id="report"></section>
+      <button class="again" id="againBtn">Nieuw gesprek</button>
+    </section>
+
+    <!-- Conversation -->
     <section id="callScreen" class="convo">
       <div class="topline">
         <button class="back" id="backBtn">← Ander gesprek</button>
@@ -292,12 +307,12 @@ body.in-call #startScreen{display:none}
       </div>
       <div class="scroll">
         <div class="chat" id="chat" aria-live="polite"></div>
-        <section class="report" id="report" hidden></section>
       </div>
+      <button class="retry" id="retry" hidden>Verkeerd verstaan? Zeg je laatste zin opnieuw</button>
       <div class="bar">
         <button class="mic" id="mic"><span class="dot"></span><span id="micLabel">Spreek</span></button>
-        <button class="ghost" id="sound" aria-pressed="true">Geluid aan</button>
-        <button class="ghost" id="stop">Stop en rapport</button>
+        <button class="ghost" id="sound" aria-pressed="true" title="Zet de stem van de assistent aan of uit">Stem aan</button>
+        <button class="ghost" id="stop">Gesprek afronden</button>
       </div>
     </section>
   </main>
@@ -331,6 +346,7 @@ const $=id=>document.getElementById(id);
 const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let level="A2", scenarioKey="huisarts", turn=-1, history=[], recordings=[], soundOn=true, mouthTimer=null, tips=[];
+let lastTurn=null;                                 // the latest turn, so it can be said again if Whisper misheard
 let costTotal=0, costTurns=0;                     // what the AI partner cost in this conversation (USD, from Runware)
 function showCost(){
   $("costTotal").textContent="$"+costTotal.toFixed(4);
@@ -368,12 +384,14 @@ $("startBtn").addEventListener("click",()=>{
   ensureAudio();                                   // the click allows sound
   openConversation();
 });
+$("againBtn").addEventListener("click",()=>$("startBtn").click());
 $("backBtn").addEventListener("click",()=>{
   stopVoice(); stopTalking();
   document.body.classList.remove("in-call");
 });
 function resetCall(){
-  turn=-1; tips=[]; history=[]; recordings=[]; $("chat").innerHTML=""; $("report").hidden=true;
+  turn=-1; tips=[]; history=[]; recordings=[]; $("chat").innerHTML=""; $("report").innerHTML="";
+  document.body.classList.remove("show-report"); lastTurn=null; $("retry").hidden=true; $("stop").disabled=false;
   costTotal=0; costTurns=0; showCost();
   mic.disabled=false; mic.classList.remove("rec"); $("listenTag").hidden=true; $("micLabel").textContent="Spreek";
 }
@@ -522,22 +540,37 @@ mic.addEventListener("click", async ()=>{
   costTotal+=answer.cost||0; costTurns++; showCost();
   const fbs=answer.corrections.map(c=>({said:c.original, right:c.correct, why:c.explanation}));
   recordings.push({blob, text});                  // kept in memory for the pronunciation report
+  lastTurn={mark:$("chat").children.length, nfb:fbs.length};
   addMe(text, fbs); tips.push(...fbs);
   history.push({role:"assistant", content:answer.reply});
   await speak(answer.reply); turn++;
   mic.disabled=false; $("micLabel").textContent="Spreek";
+  $("retry").hidden=false;
+});
+/* Whisper misheard you? Remove the last turn (your sentence and the reply) and say it again */
+$("retry").addEventListener("click",()=>{
+  if(!lastTurn || mic.disabled || (recorder && recorder.state!=="inactive")) return;
+  stopVoice(); stopTalking();
+  const chat=$("chat");
+  while(chat.children.length>lastTurn.mark) chat.lastElementChild.remove();
+  history.splice(-2); recordings.pop(); tips.splice(tips.length-lastTurn.nfb, lastTurn.nfb); turn--;
+  lastTurn=null; $("retry").hidden=true;
+  $("micLabel").textContent="Spreek opnieuw";
 });
 $("sound").addEventListener("click",e=>{
   soundOn=!soundOn; e.currentTarget.setAttribute("aria-pressed",soundOn);
-  e.currentTarget.textContent=soundOn?"Geluid aan":"Geluid uit";
+  e.currentTarget.textContent=soundOn?"Stem aan":"Stem uit";
   if(!soundOn) stopVoice();
 });
 
 $("stop").addEventListener("click", async ()=>{
   stopVoice(); stopTalking();
   const r=$("report"), spoken=Math.max(turn,0);
-  r.hidden=false;
-  r.innerHTML=`<h2>Sessierapport</h2>
+  if(recorder && recorder.state!=="inactive"){ recorder.onstop=null; recorder.stop(); recorder.stream.getTracks().forEach(t=>t.stop()); }
+  mic.disabled=true; mic.classList.remove("rec"); $("listenTag").hidden=true; $("micLabel").textContent="Afgerond";
+  $("retry").hidden=true; $("stop").disabled=true;
+  document.body.classList.add("show-report");
+  r.innerHTML=`<h2>Jouw feedback</h2>
     <div class="score">
       <div><b>${spoken}</b><small>beurten gesproken</small></div>
       <div><b>${tips.length}</b><small>grammatica-tips</small></div>
@@ -550,7 +583,7 @@ $("stop").addEventListener("click", async ()=>{
   tips.forEach(t=>{ const d=document.createElement("div"); d.className="item";
     d.innerHTML='<span class="said"></span><span class="right"></span><span class="why"></span>';
     d.querySelector(".said").textContent=t.said; d.querySelector(".right").textContent=t.right; d.querySelector(".why").textContent=t.why; g.appendChild(d); });
-  r.scrollIntoView({behavior:reduced?"auto":"smooth",block:"start"});
+  $("reportBox").scrollTop=0; $("reportBox").scrollIntoView({block:"start"});
 
   // Pronunciation: send all recordings once; wav2vec2 compares the sounds on the server
   const sl=$("sList");
