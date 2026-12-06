@@ -56,7 +56,7 @@ Rules for your reply:
 Rules for corrections:
 - Check only the learner's latest message.
 - Note grammar mistakes, wrong word choices and English words.
-- Give each correction a type: "grammar", "word choice", "English word" or "spelling". Use "spelling" for spelling mistakes and for words that are wrongly split or joined.
+- Give each correction a type: "grammar", "word choice", "English word" or "spelling". Use "spelling" for spelling mistakes, for words that are wrongly split or joined, and for anything that looks like a speech recognition error.
 - Never correct names of people or places.
 - Only correct the Dutch language. Never correct facts, numbers, units or what the learner chose to say.
 - Never replace a word with a different word that only sounds similar; that is a speech recognition error, not the learner's mistake.

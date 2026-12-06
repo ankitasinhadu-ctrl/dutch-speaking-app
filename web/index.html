@@ -89,6 +89,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline
 .orbit::before,.orbit::after{content:"";position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
 .orbit::before{inset:50px}
 .orbit::after{inset:110px;background:radial-gradient(circle,rgba(255,138,61,.45),rgba(255,79,139,.15) 50%,transparent 70%);border:none;filter:blur(4px)}
+.hero > *{flex-shrink:0}
+.hero-img{margin:0;border-radius:20px;overflow:hidden;background:#1b1538;border:1px solid var(--line);max-width:760px}
+.hero-img img{display:block;width:100%;height:auto}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;position:relative;max-width:760px}
 .step{background:rgba(14,11,30,.55);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:16px;padding:14px}
 .step i{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--orange);letter-spacing:.1em}
@@ -199,7 +202,7 @@ body.show-report #reportBox{display:flex}
   .sidebar{overflow:auto}
   body.in-call #startScreen{display:flex}
   .main{min-height:0}
-  #hero{flex:1}
+  #hero{flex:1;overflow:auto;justify-content:flex-start}
   body.in-call .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,460px);gap:18px}
   .stage,.convo,.reportbox{min-height:0}
   .reportbox{overflow:auto}
@@ -251,9 +254,9 @@ body.show-report #reportBox{display:flex}
   <main class="main">
     <!-- Before the conversation: welcome -->
     <section id="hero" class="hero">
-      <div class="orbit" aria-hidden="true"></div>
       <h1>Spreek <span>Nederlands</span> zonder angst.</h1>
       <p class="lead">Choose your level and a real situation. You speak, the assistant answers like a patient Dutch person, and you get feedback at the end.</p>
+      <figure class="hero-img"><img src="hero.png" width="1920" height="1080" alt="Illustration: a nervous learner practises speaking Dutch with the Praatmaatje app on a phone and becomes a confident, happy speaker."></figure>
       <div class="steps">
         <div class="step"><i>01</i><b>Kies</b><small>Your level and a situation on the left.</small></div>
         <div class="step"><i>02</i><b>Spreek</b><small>Talk out loud. The assistant listens and replies in Dutch.</small></div>
